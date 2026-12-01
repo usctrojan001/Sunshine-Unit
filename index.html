@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>It's a 🌞 Sunshine Unit, Silly 😋 — Two-Column Memory Match</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <!-- Tone.js for synthesized sound effects -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <!-- Canvas Confetti for victory celebration -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+  <style>
+    :root {
+      --bg-primary: #f8fafc;
+      --card-back-left: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
+      --card-back-right: linear-gradient(135deg, #0d9488 0%, #115e59 100%);
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-primary);
+      background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+      background-size: 24px 24px;
+      color: #0f172a;
+      min-height: 100vh;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* 3D Flip Card Container */
+    .flip-card {
+      perspective: 1200px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .flip-card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform-style: preserve-3d;
+    }
+
+    .flip-card.flipped .flip-card-inner,
+    .flip-card.matched .flip-card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .flip-card-front,
+    .flip-card-back {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      -webkit-backface-visibility: hidden;
+      backface-visibility: hidden;
+      border-radius: 0.875rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.05);
+      transition: box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.25s ease;
+    }
+
+    /* Face-down state (Front of card visually before flip) */
+    .flip-card-front.word-back {
+      background: var(--card-back-left);
+      color: white;
+      border: 2px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .flip-card-front.def-back {
+      background: var(--card-back-right);
+      color: white;
+      border: 2px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .flip-card:not(.flipped):not(.matched):hover .flip-card-front {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.14), 0 4px 6px -4px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Subtle geometric pattern on card backs */
+    .card-pattern {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.15) 1.5px, transparent 1.5px);
+      background-size: 12px 12px;
+    }
+
+    /* Face-up state (Revealed content) */
+    .flip-card-back {
+      background-color: #ffffff;
+      color: #1e293b;
+      transform: rotateY(180deg);
+      border: 2px solid #cbd5e1;
+      padding: 0.75rem 1rem;
+    }
+
+    /* Active selected state */
+    .flip-card.flipped:not(.matched):not(.wrong) .flip-card-back {
+      border-color: #6366f1;
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2), 0 8px 16px -4px rgba(15, 23, 42, 0.1);
+    }
+
+    /* Matched state */
+    .flip-card.matched {
+      cursor: default;
+    }
+
+    .flip-card.matched .flip-card-back {
+      background-color: #ecfdf5;
+      border-color: #10b981;
+      color: #065f46;
+      box-shadow: 0 2px 6px rgba(16, 185, 129, 0.15);
+    }
+
+    /* Wrong match shake animation & red cue */
+    @keyframes shake {
+      0%, 100% { transform: rotateY(180deg) translateX(0); }
+      20% { transform: rotateY(180deg) translateX(-7px); }
+      40% { transform: rotateY(180deg) translateX(7px); }
+      60% { transform: rotateY(180deg) translateX(-5px); }
+      80% { transform: rotateY(180deg) translateX(5px); }
+    }
+
+    .flip-card.wrong .flip-card-inner {
+      animation: shake 0.45s ease-in-out;
+    }
+
+    .flip-card.wrong .flip-card-back {
+      background-color: #fef2f2;
+      border-color: #ef4444;
+      color: #991b1b;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2);
+    }
+
+    /* Pulse highlight when user clicks a second card in the same column */
+    @keyframes gentleBounce {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.015); }
+    }
+    .column-hint-pulse {
+      animation: gentleBounce 0.4s ease;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+  <!-- Top Header & Controls Bar -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+        
+        <!-- Title & Subtitle -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-teal-600 flex items-center justify-center text-white shadow-md shrink-0">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 leading-tight">
+                It's a 🌞 Sunshine Unit, Silly 😋: Memory Match
+              </h1>
+              <p class="text-xs sm:text-sm text-slate-500">
+                Flip one <span class="font-semibold text-indigo-600">Unit</span> on the left &amp; one <span class="font-semibold text-teal-600">Definition</span> on the right
+              </p>
+            </div>
+          </div>
+
+          <!-- Sound Toggle (Mobile top-right) -->
+          <button id="soundToggleMobile" type="button" aria-label="Toggle Sound" class="lg:hidden p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 transition">
+            <span class="sound-icon">🔊</span>
+          </button>
+        </div>
+
+        <!-- Stats & Controls -->
+        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 sm:gap-3">
+          
+          <!-- Live Scoreboard Pills -->
+          <div class="flex items-center gap-2 bg-slate-100/90 p-1.5 rounded-xl border border-slate-200/80 text-xs sm:text-sm">
+            <div class="px-2.5 py-1 bg-white rounded-lg shadow-xs flex items-center gap-1.5">
+              <span class="text-slate-500 font-medium">Matches:</span>
+              <span id="matchesDisplay" class="font-mono-num font-bold text-emerald-600">0 / 26</span>
+            </div>
+            <div class="px-2.5 py-1 bg-white rounded-lg shadow-xs flex items-center gap-1.5">
+              <span class="text-slate-500 font-medium">Attempts:</span>
+              <span id="attemptsDisplay" class="font-mono-num font-bold text-slate-800">0</span>
+            </div>
+            <div class="px-2.5 py-1 bg-white rounded-lg shadow-xs flex items-center gap-1.5">
+              <span class="text-slate-500 font-medium">Time:</span>
+              <span id="timerDisplay" class="font-mono-num font-bold text-indigo-600">00:00</span>
+            </div>
+          </div>
+
+          <!-- New Game / Shuffle Button -->
+          <button id="newGameBtn" type="button" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] px-3.5 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm transition cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Shuffle</span>
+          </button>
+
+          <!-- Sound Toggle (Desktop) -->
+          <button id="soundToggleDesktop" type="button" aria-label="Toggle Sound" title="Toggle Sound Effects" class="hidden lg:inline-flex items-center justify-center p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition cursor-pointer">
+            <span class="sound-icon text-base">🔊</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- Status Toast / Prompt Banner -->
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+    <div id="statusBanner" class="flex items-center justify-between gap-2 rounded-xl bg-white border border-slate-200/90 px-4 py-2.5 shadow-xs text-xs sm:text-sm text-slate-600">
+      <div class="flex items-center gap-2">
+        <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-indigo-500 animate-pulse"></span>
+        <span id="statusText" class="font-medium">Select any <strong>Unit</strong> card on the left or <strong>Definition</strong> card on the right to begin!</span>
+      </div>
+      <span id="accuracyBadge" class="hidden sm:inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+        Accuracy: —
+      </span>
+    </div>
+  </div>
+
+  <!-- Main Two-Column Game Board -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-14">
+    <!-- Column Headers -->
+    <div class="grid grid-cols-12 gap-3 sm:gap-6 mb-3">
+      <div class="col-span-5 sm:col-span-4 flex items-center justify-between px-2">
+        <span class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold uppercase tracking-wider text-indigo-700">
+          <span class="w-2.5 h-2.5 rounded-xs bg-indigo-600"></span>
+          Units (Left)
+        </span>
+        <span id="leftPrompt" class="text-[11px] font-medium text-indigo-500 hidden md:inline">Pick 1</span>
+      </div>
+      <div class="col-span-7 sm:col-span-8 flex items-center justify-between px-2">
+        <span class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold uppercase tracking-wider text-teal-700">
+          <span class="w-2.5 h-2.5 rounded-xs bg-teal-600"></span>
+          Definitions (Right)
+        </span>
+        <span id="rightPrompt" class="text-[11px] font-medium text-teal-600 hidden md:inline">Pick 1</span>
+      </div>
+    </div>
+
+    <!-- Paired Rows Grid Container -->
+    <div id="gameBoard" class="space-y-3 sm:space-y-3.5" aria-live="polite">
+      <!-- Cards are dynamically rendered here by JavaScript -->
+    </div>
+  </main>
+
+  <!-- Victory Celebration Modal -->
+  <div id="victoryModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-slate-100 text-center transform transition-all scale-95 opacity-0" id="victoryModalCard">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-white text-3xl shadow-lg">
+        🏆
+      </div>
+      <h2 class="text-2xl font-extrabold text-slate-900 mb-1">All Units Matched!</h2>
+      <p class="text-sm text-slate-500 mb-4">
+        You've mastered these wonderfully bizarre units of measurement.
+      </p>
+
+      <!-- Certitude Geocaching Clue Callout -->
+      <div class="mb-5 rounded-xl bg-amber-50 border-2 border-amber-300/90 p-4 text-left shadow-xs">
+        <div class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-800 mb-1.5">
+          <span>🧭</span>
+          <span>Final Coordinates Clue</span>
+        </div>
+        <p class="text-sm sm:text-base font-bold text-slate-900 leading-snug">
+          Who is the Smoot named after? Put that into Certitude for the final coordinates.
+        </p>
+      </div>
+
+      <!-- Summary Stats -->
+      <div class="grid grid-cols-3 gap-2.5 mb-6 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80">
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Pairs</div>
+          <div id="finalPairs" class="font-mono-num text-lg font-bold text-emerald-600">26 / 26</div>
+        </div>
+        <div class="border-x border-slate-200">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Attempts</div>
+          <div id="finalAttempts" class="font-mono-num text-lg font-bold text-slate-800">14</div>
+        </div>
+        <div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Time</div>
+          <div id="finalTime" class="font-mono-num text-lg font-bold text-indigo-600">00:42</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button id="playAgainBtn" type="button" class="flex-1 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-4 text-sm shadow-md transition cursor-pointer">
+          Play Again (Shuffle)
+        </button>
+        <button id="closeModalBtn" type="button" class="rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold py-3 px-4 text-sm transition cursor-pointer">
+          Close Pop-up
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Exact 26 Word-Definition Pairs from the uploaded image
+     * ("odoer" fixed to "odor" in pair #25 "Blatt")
+     */
+    const ALL_PAIRS = [
+      { id: 1, word: "Barn", definition: "The tiny cross-sectional area of atomic nuclei" },
+      { id: 2, word: "Batman", definition: "Standard unit of weight equal to roughly 16.7 pounds (7.7 kilograms)" },
+      { id: 3, word: "🌞Sunshine Unit", definition: "One picocurie of strontium-90 per gram of calcium in a person's skeleton" },
+      { id: 4, word: "Millihelen", definition: "Exact amount of beauty required to launch a single ship" },
+      { id: 5, word: "Slug", definition: "Equal to approximately 32.174 pounds-mass (lbm) or 14.594 kilograms (kg)" },
+      { id: 6, word: "Dirac", definition: "Speaking at a rate of one word per hour" },
+      { id: 7, word: "Smoot", definition: "5 feet, 7 inches" },
+      { id: 8, word: "Mickey", definition: "The smallest movement a computer mouse can detect" },
+      { id: 9, word: "Ohnosecond", definition: "The tiny fraction of a second between hitting the \"Enter\" or \"Delete\" key and realizing you just made a terrible mistake" },
+      { id: 10, word: "Puff", definition: "picofarad (pF): an object's ability to hold electrical charge" },
+      { id: 11, word: "Air watt", definition: "Suction power in terms of its airflow rate and suction pressure" },
+      { id: 12, word: "Beard-second", definition: "Roughly 5 to 10 nanometers" },
+      { id: 13, word: "Butt", definition: "126 gallons or two hogsheads." },
+      { id: 14, word: "Shake", definition: "10 nanoseconds" },
+      { id: 15, word: "Cubit", definition: "The distance from the elbow to the end of the middle finger" },
+      { id: 16, word: "Fictitious year", definition: "The amount of time it takes an ideal version of Earth to revolve around an ideal Sun" },
+      { id: 17, word: "Nibble", definition: "Four bits of information" },
+      { id: 18, word: "Crumb", definition: "Two bits of information" },
+      { id: 19, word: "Byte", definition: "Eight bits of information" },
+      { id: 20, word: "New York second", definition: "The period of time between the traffic lights turning green and the cab behind one honking." },
+      { id: 21, word: "Warhol", definition: "Represents fifteen minutes of fame" },
+      { id: 22, word: "Springfield", definition: "The quality measurement of county fair musical acts" },
+      { id: 23, word: "Shortz", definition: "A unit of fame, hype, or infamy measuring the number of times one's name has appeared in The New York Times crossword puzzle." },
+      { id: 24, word: "Rictus scale", definition: "A measure of media coverage of earthquakes." },
+      { id: 25, word: "Blatt", definition: "A measurement of odor, especially body odor." },
+      { id: 26, word: "Scaramucci (or Mooch)", definition: "A unit of tenure, 11 (or sometimes 10) days" }
+    ];
+
+    // Game State
+    // Game State (Always Master Level: all 26 pairs)
+    const state = {
+      roundSize: ALL_PAIRS.length,
+      selectedLeft: null,   // { id, element }
+      selectedRight: null,  // { id, element }
+      matchedIds: new Set(),
+      attempts: 0,
+      isLocked: false,      // Prevents clicks during 1.2s mismatch pause
+      timerSeconds: 0,
+      timerInterval: null,
+      gameStarted: false,
+      soundEnabled: true
+    };
+
+    // DOM References
+    const gameBoard = document.getElementById('gameBoard');
+    const newGameBtn = document.getElementById('newGameBtn');
+    const matchesDisplay = document.getElementById('matchesDisplay');
+    const attemptsDisplay = document.getElementById('attemptsDisplay');
+    const timerDisplay = document.getElementById('timerDisplay');
+    const statusText = document.getElementById('statusText');
+    const statusDot = document.getElementById('statusDot');
+    const accuracyBadge = document.getElementById('accuracyBadge');
+    const leftPrompt = document.getElementById('leftPrompt');
+    const rightPrompt = document.getElementById('rightPrompt');
+
+    // Victory Modal Elements
+    const victoryModal = document.getElementById('victoryModal');
+    const victoryModalCard = document.getElementById('victoryModalCard');
+    const finalPairs = document.getElementById('finalPairs');
+    const finalAttempts = document.getElementById('finalAttempts');
+    const finalTime = document.getElementById('finalTime');
+    const playAgainBtn = document.getElementById('playAgainBtn');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+
+    // Sound Synthesizer (Tone.js)
+    let synth = null;
+    function playSound(type) {
+      if (!state.soundEnabled || typeof Tone === 'undefined') return;
+      try {
+        if (Tone.context.state !== 'running') {
+          Tone.start();
+        }
+        if (!synth) {
+          synth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.01, decay: 0.15, sustain: 0.05, release: 0.3 }
+          }).toDestination();
+          synth.volume.value = -10;
+        }
+        const now = Tone.now();
+        if (type === 'flip') {
+          synth.triggerAttackRelease('C5', '32n', now);
+        } else if (type === 'match') {
+          synth.triggerAttackRelease(['E5', 'G5', 'C6'], '16n', now);
+        } else if (type === 'wrong') {
+          synth.triggerAttackRelease(['Eb4', 'D4'], '16n', now);
+        } else if (type === 'win') {
+          synth.triggerAttackRelease('C5', '16n', now);
+          synth.triggerAttackRelease('E5', '16n', now + 0.1);
+          synth.triggerAttackRelease('G5', '16n', now + 0.2);
+          synth.triggerAttackRelease('C6', '8n', now + 0.3);
+        }
+      } catch (e) {
+        // Ignore audio context errors on restricted browsers
+      }
+    }
+
+    // Fisher-Yates Shuffle
+    function shuffleArray(array) {
+      const copy = [...array];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // Format MM:SS
+    function formatTime(totalSeconds) {
+      const mins = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+      const secs = (totalSeconds % 60).toString().padStart(2, '0');
+      return `${mins}:${secs}`;
+    }
+
+    function startTimerIfNeeded() {
+      if (state.gameStarted) return;
+      state.gameStarted = true;
+      state.timerInterval = setInterval(() => {
+        state.timerSeconds++;
+        timerDisplay.textContent = formatTime(state.timerSeconds);
+      }, 1000);
+    }
+
+    function stopTimer() {
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+    }
+
+    function updateScoreboard() {
+      matchesDisplay.textContent = `${state.matchedIds.size} / ${state.roundSize}`;
+      attemptsDisplay.textContent = state.attempts;
+      if (state.attempts > 0) {
+        const acc = Math.round((state.matchedIds.size / state.attempts) * 100);
+        accuracyBadge.textContent = `Accuracy: ${acc}%`;
+      } else {
+        accuracyBadge.textContent = 'Accuracy: —';
+      }
+    }
+
+    function setStatus(message, dotColorClass = 'bg-indigo-500') {
+      statusText.innerHTML = message;
+      statusDot.className = `w-2.5 h-2.5 rounded-full ${dotColorClass}`;
+    }
+
+    // Create a single flip card DOM element
+    function createCardElement(item, side, index) {
+      const isLeft = side === 'left';
+      const card = document.createElement('div');
+      card.className = 'flip-card h-20 sm:h-22 md:h-20';
+      card.dataset.id = item.id;
+      card.dataset.side = side;
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
+      card.setAttribute(
+        'aria-label',
+        isLeft ? `Hidden Unit Card ${index + 1}` : `Hidden Definition Card ${index + 1}`
+      );
+
+      const inner = document.createElement('div');
+      inner.className = 'flip-card-inner';
+
+      // Front (Face-down card back)
+      const front = document.createElement('div');
+      front.className = `flip-card-front card-pattern ${isLeft ? 'word-back' : 'def-back'} px-3`;
+      front.innerHTML = `
+        <div class="flex items-center justify-center gap-2 opacity-95">
+          <span class="w-7 h-7 rounded-full bg-white/15 border border-white/25 flex items-center justify-center font-bold text-sm shadow-inner">
+            ?
+          </span>
+          <span class="text-xs sm:text-sm font-semibold tracking-wide uppercase opacity-90">
+            ${isLeft ? 'Unit' : 'Definition'}
+          </span>
+        </div>
+      `;
+
+      // Back (Revealed Word or Definition)
+      const back = document.createElement('div');
+      back.className = 'flip-card-back';
+
+      if (isLeft) {
+        back.innerHTML = `
+          <div class="w-full flex items-center justify-between gap-2">
+            <span class="font-bold text-sm sm:text-base md:text-lg tracking-tight leading-snug text-center w-full">
+              ${item.word}
+            </span>
+            <span class="match-check hidden shrink-0 w-5 h-5 rounded-full bg-emerald-500 text-white items-center justify-center text-xs font-bold">
+              ✓
+            </span>
+          </div>
+        `;
+      } else {
+        // Dynamically adjust text size slightly for longer definitions so all fit cleanly without overflow
+        const len = item.definition.length;
+        const sizeClass = len > 95
+          ? 'text-[11px] sm:text-xs leading-tight'
+          : len > 65
+            ? 'text-xs sm:text-sm leading-snug'
+            : 'text-xs sm:text-sm md:text-base leading-snug';
+
+        back.innerHTML = `
+          <div class="w-full flex items-center justify-between gap-2">
+            <p class="${sizeClass} font-medium text-left">
+              ${item.definition}
+            </p>
+            <span class="match-check hidden shrink-0 w-5 h-5 rounded-full bg-emerald-500 text-white items-center justify-center text-xs font-bold">
+              ✓
+            </span>
+          </div>
+        `;
+      }
+
+      inner.appendChild(front);
+      inner.appendChild(back);
+      card.appendChild(inner);
+
+      // Click & Keyboard Enter/Space handlers
+      card.addEventListener('click', () => handleCardClick(card));
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleCardClick(card);
+        }
+      });
+
+      return card;
+    }
+
+    // Handle clicking a card on either column
+    function handleCardClick(card) {
+      if (state.isLocked) return;
+
+      const id = Number(card.dataset.id);
+      const side = card.dataset.side;
+
+      // Ignore already matched cards
+      if (state.matchedIds.has(id) && card.classList.contains('matched')) return;
+
+      // Start game timer on first click
+      startTimerIfNeeded();
+
+      if (side === 'left') {
+        // If clicking the exact same already-open left card, do nothing
+        if (state.selectedLeft && state.selectedLeft.element === card) return;
+
+        // If another left card is currently flipped open, hide it and switch to this one
+        if (state.selectedLeft) {
+          state.selectedLeft.element.classList.remove('flipped');
+        }
+
+        card.classList.add('flipped');
+        state.selectedLeft = { id, element: card };
+        playSound('flip');
+
+        if (!state.selectedRight) {
+          setStatus('Now pick a matching <strong>Definition</strong> card on the right!', 'bg-teal-500');
+          leftPrompt.textContent = 'Selected ✓';
+          rightPrompt.textContent = 'Your turn →';
+        }
+      } else {
+        // Right column
+        if (state.selectedRight && state.selectedRight.element === card) return;
+
+        // Switch selection if another right card was already open
+        if (state.selectedRight) {
+          state.selectedRight.element.classList.remove('flipped');
+        }
+
+        card.classList.add('flipped');
+        state.selectedRight = { id, element: card };
+        playSound('flip');
+
+        if (!state.selectedLeft) {
+          setStatus('Now pick the matching <strong>Unit</strong> card on the left!', 'bg-indigo-500');
+          rightPrompt.textContent = 'Selected ✓';
+          leftPrompt.textContent = '← Your turn';
+        }
+      }
+
+      // Check for a match once one card from EACH column is open
+      if (state.selectedLeft && state.selectedRight) {
+        evaluatePair();
+      }
+    }
+
+    // Compare the selected left card and selected right card
+    function evaluatePair() {
+      state.isLocked = true;
+      state.attempts++;
+      updateScoreboard();
+
+      const leftCard = state.selectedLeft.element;
+      const rightCard = state.selectedRight.element;
+      const isMatch = state.selectedLeft.id === state.selectedRight.id;
+
+      leftPrompt.textContent = 'Pick 1';
+      rightPrompt.textContent = 'Pick 1';
+
+      if (isMatch) {
+        // Match found! Keep both open and style as matched
+        const matchedId = state.selectedLeft.id;
+        state.matchedIds.add(matchedId);
+
+        leftCard.classList.add('matched');
+        rightCard.classList.add('matched');
+
+        // Show green checkmark badges
+        leftCard.querySelectorAll('.match-check').forEach(el => {
+          el.classList.remove('hidden');
+          el.classList.add('flex');
+        });
+        rightCard.querySelectorAll('.match-check').forEach(el => {
+          el.classList.remove('hidden');
+          el.classList.add('flex');
+        });
+
+        playSound('match');
+        updateScoreboard();
+
+        const matchedPairObj = ALL_PAIRS.find(p => p.id === matchedId);
+        setStatus(`Matched <strong>"${matchedPairObj.word}"</strong>! Keep going!`, 'bg-emerald-500');
+
+        state.selectedLeft = null;
+        state.selectedRight = null;
+        state.isLocked = false;
+
+        // Check Victory Condition
+        if (state.matchedIds.size === state.roundSize) {
+          handleVictory();
+        }
+      } else {
+        // Mismatch: show red shake cue, pause 1.2s so player can read both cards, then hide again
+        leftCard.classList.add('wrong');
+        rightCard.classList.add('wrong');
+        playSound('wrong');
+        setStatus('Not a match — memorize their positions before they flip back!', 'bg-rose-500');
+
+        setTimeout(() => {
+          leftCard.classList.remove('flipped', 'wrong');
+          rightCard.classList.remove('flipped', 'wrong');
+          state.selectedLeft = null;
+          state.selectedRight = null;
+          state.isLocked = false;
+          setStatus('Pick one <strong>Unit</strong> on the left and one <strong>Definition</strong> on the right.', 'bg-indigo-500');
+        }, 1200);
+      }
+    }
+
+    // Victory Celebration
+    function handleVictory() {
+      stopTimer();
+      playSound('win');
+      setStatus('🎉 Congratulations! You matched every unit!', 'bg-emerald-500');
+
+      finalPairs.textContent = `${state.roundSize} / ${state.roundSize}`;
+      finalAttempts.textContent = state.attempts;
+      finalTime.textContent = formatTime(state.timerSeconds);
+
+      // Fire confetti if available
+      if (typeof confetti === 'function') {
+        confetti({
+          particleCount: 90,
+          spread: 70,
+          origin: { y: 0.6 }
+        });
+      }
+
+      setTimeout(() => {
+        victoryModal.classList.remove('hidden');
+        victoryModal.classList.add('flex');
+        requestAnimationFrame(() => {
+          victoryModalCard.classList.remove('scale-95', 'opacity-0');
+          victoryModalCard.classList.add('scale-100', 'opacity-100');
+        });
+      }, 450);
+    }
+
+    function hideVictoryModal() {
+      victoryModalCard.classList.remove('scale-100', 'opacity-100');
+      victoryModalCard.classList.add('scale-95', 'opacity-0');
+      setTimeout(() => {
+        victoryModal.classList.add('hidden');
+        victoryModal.classList.remove('flex');
+      }, 200);
+    }
+
+    // Initialize / Reset Game
+    function initGame() {
+      stopTimer();
+      hideVictoryModal();
+
+      state.roundSize = ALL_PAIRS.length;
+      state.selectedLeft = null;
+      state.selectedRight = null;
+      state.matchedIds.clear();
+      state.attempts = 0;
+      state.isLocked = false;
+      state.timerSeconds = 0;
+      state.gameStarted = false;
+
+      timerDisplay.textContent = '00:00';
+      leftPrompt.textContent = 'Pick 1';
+      rightPrompt.textContent = 'Pick 1';
+      updateScoreboard();
+      setStatus('Select any <strong>Unit</strong> card on the left or <strong>Definition</strong> card on the right to begin!', 'bg-indigo-500');
+
+      // Shuffle all 26 pairs independently for left and right columns
+      const leftItems = shuffleArray(ALL_PAIRS);
+      const rightItems = shuffleArray(ALL_PAIRS);
+
+      // Clear & Render Two-Column Rows
+      gameBoard.innerHTML = '';
+      for (let i = 0; i < state.roundSize; i++) {
+        const row = document.createElement('div');
+        row.className = 'grid grid-cols-12 gap-3 sm:gap-6 items-stretch';
+
+        const leftCol = document.createElement('div');
+        leftCol.className = 'col-span-5 sm:col-span-4';
+        leftCol.appendChild(createCardElement(leftItems[i], 'left', i));
+
+        const rightCol = document.createElement('div');
+        rightCol.className = 'col-span-7 sm:col-span-8';
+        rightCol.appendChild(createCardElement(rightItems[i], 'right', i));
+
+        row.appendChild(leftCol);
+        row.appendChild(rightCol);
+        gameBoard.appendChild(row);
+      }
+    }
+
+    // Sound Toggle Handler
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      document.querySelectorAll('.sound-icon').forEach(icon => {
+        icon.textContent = state.soundEnabled ? '🔊' : '🔇';
+      });
+    }
+
+    // Event Listeners
+    newGameBtn.addEventListener('click', initGame);
+    playAgainBtn.addEventListener('click', initGame);
+    closeModalBtn.addEventListener('click', hideVictoryModal);
+    document.getElementById('soundToggleMobile').addEventListener('click', toggleSound);
+    document.getElementById('soundToggleDesktop').addEventListener('click', toggleSound);
+
+    // Close modal when clicking backdrop
+    victoryModal.addEventListener('click', (e) => {
+      if (e.target === victoryModal) hideVictoryModal();
+    });
+
+    // Launch initial board on load
+    window.addEventListener('DOMContentLoaded', initGame);
+  </script>
+</body>
+</html>
